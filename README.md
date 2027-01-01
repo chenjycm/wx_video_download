@@ -14,7 +14,7 @@
 
 ## 使用说明
 
-1. 下载[构建包](https://github.com/ltaoo/wx_channels_download/releases)，**以管理员身份运行**
+1. 从 [Releases](https://github.com/chenjycm/wx_video_download/releases) 页面下载对应平台的桌面应用安装包，**以管理员身份运行**
 2. 首次打开会检测证书，按提示在窗口内安装根证书
 3. 点击「启动服务」，等待服务就绪
 4. 打开微信 PC 端，进入需要下载的视频号页面，页面内会出现下载按钮（无按钮时页面侧边或底部会有悬浮功能入口）
@@ -27,7 +27,7 @@
 桌面开发模式（需先安装 Wails CLI）：
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 
 wails dev
 ```

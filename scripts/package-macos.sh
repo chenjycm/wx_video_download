@@ -3,7 +3,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="${APP_VERSION:-$(git -C "$ROOT_DIR" describe --tags --always --dirty)}"
-ARCH="${GOARCH:-$(uname -m)}"
+# 用法：./scripts/package-macos.sh [arm64|amd64|universal]
+# 不带参数时构建当前机器架构
+ARCH="${1:-${GOARCH:-$(uname -m)}}"
 APP_NAME="微信视频号下载器.app"
 SOURCE_APP="$ROOT_DIR/build/bin/wx_channels_download.app"
 APP_DIR="$ROOT_DIR/dist/$APP_NAME"
