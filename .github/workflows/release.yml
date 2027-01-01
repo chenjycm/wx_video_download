@@ -50,21 +50,22 @@ jobs:
           go-version: '1.22'
 
       - name: Install Wails CLI
-        run: |
-          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
-          Add-Content -Path $env:GITHUB_PATH -Value "$((go env GOPATH).Trim())\bin"
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
         shell: pwsh
 
       - name: Build Windows app
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $env:Path += ";$((go env GOPATH).Trim())\bin"
           wails version
-          $output = powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1 2>&1 | Out-String
-          $output | Write-Host
-          if ($LASTEXITCODE -ne 0) {
-            $output | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
-            exit $LASTEXITCODE
-          }
+          wails build -platform windows/amd64
+          $src = "build\bin\wx_video_download.exe"
+          if (-not (Test-Path $src)) { throw "构建产物不存在：$src" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $out = "dist/wx_video_download_${env:APP_VERSION}_windows_amd64.exe"
+          Copy-Item $src $out -Force
+          Write-Host "打包完成：$out"
         env:
           APP_VERSION: ${{ github.ref_name }}
 
