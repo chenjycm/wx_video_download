@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>微信视频号下载器</title>
+  <link rel="icon" type="image/png" href="/appicon.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17211d;
+      --muted: #5d6b64;
+      --line: #d9d4c7;
+      --panel: rgba(255, 255, 255, .82);
+      --panel-strong: #ffffff;
+      --accent: #00786f;
+      --accent-dark: #005d57;
+      --accent-soft: #dcf3ef;
+      --danger: #bd3f3f;
+      --shadow: 0 18px 48px rgba(23, 33, 29, .12);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(0, 120, 111, .18), transparent 30rem),
+        radial-gradient(circle at 88% 10%, rgba(240, 179, 87, .24), transparent 26rem),
+        linear-gradient(160deg, #faf7f0 0%, #f0f4f0 48%, #e8f0ed 100%);
+    }
+
+    .app-shell { width: min(1440px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0 48px; }
+    .topbar {
+      position: sticky; top: 16px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+      padding: 16px 22px;
+      border: 1px solid rgba(255, 255, 255, .55); border-radius: 20px;
+      background: rgba(255, 255, 255, .72);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .brand-mark {
+      width: 44px; height: 44px; flex: 0 0 auto; overflow: hidden;
+      background: white; border: 1px solid rgba(23, 33, 29, .08);
+      border-radius: 14px; box-shadow: 0 10px 22px rgba(23, 33, 29, .12);
+    }
+    .brand-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .brand h1 { margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; }
+    .brand p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+
+    .status {
+      display: flex; align-items: center; gap: 9px; padding: 9px 14px;
+      color: var(--accent-dark); font-size: 13px; font-weight: 650;
+      background: var(--accent-soft); border: 1px solid rgba(0, 120, 111, .18);
+      border-radius: 999px; white-space: nowrap;
+    }
+    .status.waiting { color: #7a5a20; background: #fdf1d8; border-color: #eddaa8; }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+
+    .layout {
+      display: grid; grid-template-columns: 330px minmax(0, 1fr);
+      gap: 20px; margin-top: 20px; align-items: start;
+    }
+    .side { display: grid; gap: 16px; position: sticky; top: 104px; }
+    .card {
+      background: var(--panel); border: 1px solid rgba(255, 255, 255, .65);
+      border-radius: var(--radius); box-shadow: 0 12px 32px rgba(23, 33, 29, .08);
+      overflow: hidden;
+    }
+    .side-card { padding: 20px; }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 18px 20px;
+      background: linear-gradient(120deg, rgba(255,255,255,.9), rgba(245,248,245,.72));
+      border-bottom: 1px solid var(--line);
+    }
+    .card-title { margin: 0; font-size: 17px; }
+    .count {
+      min-width: 28px; padding: 3px 9px; text-align: center;
+      font-size: 12px; font-weight: 700; color: var(--accent-dark);
+      background: var(--accent-soft); border-radius: 999px;
+    }
+
+    .setting-field { display: grid; gap: 8px; }
+    .setting-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .path-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    input[type="text"], select {
+      min-width: 0; width: 100%; padding: 11px 12px; color: var(--ink);
+      font: inherit; font-size: 13px; background: white;
+      border: 1px solid var(--line); border-radius: 10px; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--accent); box-shadow: 0 0 0 4px rgba(0, 120, 111, .12);
+    }
+
+    .button {
+      appearance: none; border: 0; display: inline-flex; align-items: center;
+      justify-content: center; gap: 7px; padding: 10px 15px; color: white;
+      font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      border-radius: 10px; transition: filter .18s, transform .18s; white-space: nowrap;
+    }
+    .button:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    .button.ghost { color: var(--accent-dark); background: var(--accent-soft); }
+    .button.mini { padding: 7px 10px; font-size: 12px; }
+    .button.danger { background: linear-gradient(135deg, #c95c5c, #a33535); }
+
+    .hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .message { min-height: 20px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+    .message.error { color: var(--danger); font-weight: 650; }
+    .message.success { color: var(--accent-dark); font-weight: 650; }
+
+    .detections {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px; padding: 18px;
+    }
+    .detection {
+      display: grid; background: var(--panel-strong); border: 1px solid var(--line);
+      border-radius: 15px; overflow: hidden; box-shadow: 0 10px 24px rgba(23,33,29,.07);
+      animation: enter .3s ease both;
+    }
+    .cover { position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #20302b, #48635b); }
+    .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cover-badge {
+      position: absolute; right: 10px; bottom: 10px; padding: 4px 8px;
+      color: #f8fbf9; font-size: 11px; font-weight: 700;
+      background: rgba(13, 24, 20, .74); border-radius: 7px; backdrop-filter: blur(7px);
+    }
+    .detection-body { display: grid; gap: 13px; padding: 14px; }
+    .media-title {
+      min-height: 42px; margin: 0; font-size: 14px; line-height: 1.5;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      color: var(--muted); font-size: 12px;
+    }
+    .download-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+    .detection-status {
+      display: grid; gap: 7px; padding: 10px 11px;
+      color: var(--muted); font-size: 12px; line-height: 1.5;
+      background: #f6f8f6; border: 1px solid #e3e7e3; border-radius: 10px;
+    }
+    .detection-status[data-state="running"] {
+      color: var(--accent-dark); background: var(--accent-soft); border-color: rgba(0, 120, 111, .2);
+    }
+    .detection-status[data-state="error"] {
+      color: var(--danger); background: #fdf0ef; border-color: rgba(189, 63, 63, .2);
+    }
+    .detection-status[data-state="done"] {
+      color: var(--accent-dark); background: #eefaf6; border-color: rgba(0, 120, 111, .16);
+    }
+    .status-line {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      min-width: 0;
+    }
+    .status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status-percent { flex: 0 0 auto; font-weight: 750; }
+    .inline-progress { height: 6px; background: rgba(255,255,255,.78); border-radius: 999px; overflow: hidden; }
+    .inline-progress span {
+      display: block; width: var(--value, 0%); height: 100%;
+      background: currentColor; border-radius: inherit; transition: width .3s ease;
+    }
+
+    .tasks { display: grid; gap: 10px; padding: 18px; }
+    .task {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px;
+      align-items: center; padding: 13px; background: white;
+      border: 1px solid var(--line); border-radius: 13px;
+    }
+    .task-title {
+      margin: 0 0 8px; font-size: 13px; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
+    .task-meta {
+      display: flex; justify-content: space-between; gap: 12px;
+      color: var(--muted); font-size: 11px;
+    }
+    .progress { height: 7px; background: #e6e9e6; border-radius: 999px; overflow: hidden; }
+    .progress span {
+      display: block; width: var(--value, 0%); height: 100%;
+      background: linear-gradient(90deg, var(--accent), #59b3a5);
+      border-radius: inherit; transition: width .35s ease;
+    }
+    .task-actions { display: flex; gap: 7px; }
+    .empty { padding: 42px 20px; color: var(--muted); text-align: center; font-size: 13px; line-height: 1.8; }
+    .empty strong { display: block; color: var(--ink); font-size: 15px; }
+    svg { width: 22px; height: 22px; }
+
+    @keyframes pulse { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+    @keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    @media (max-width: 1000px) {
+      .layout { grid-template-columns: 1fr; }
+      .side { position: static; }
+      .detections { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 620px) {
+      .app-shell { width: min(100% - 20px, 1440px); padding-top: 10px; }
+      .topbar { position: static; align-items: flex-start; flex-direction: column; }
+      .status { width: 100%; }
+      .detections, .tasks, .side-card { padding: 13px; }
+      .task { grid-template-columns: 1fr; }
+      .task-actions { justify-content: flex-end; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-mark" src="/appicon.png" alt="应用图标">
+        <div>
+          <h1>微信视频号下载器</h1>
+          <p>打开微信中的视频后，它会自动出现在这里</p>
+        </div>
+      </div>
+      <div id="serviceStatus" class="status waiting"><span class="status-dot"></span><span>等待微信连接</span></div>
+    </header>
+
+    <div class="layout">
+      <aside class="side">
+        <section class="card side-card">
+          <h2 class="card-title">保存位置</h2>
+          <div class="setting-field">
+            <label class="setting-label" for="downloadDir">下载目录</label>
+            <div class="path-row">
+              <input id="downloadDir" type="text" spellcheck="false" autocomplete="off">
+              <button id="openDir" class="button ghost" type="button">打开</button>
+            </div>
+            <button id="saveSettings" class="button" type="button">保存设置</button>
+            <p class="hint">默认使用系统下载目录。更换目录会立即影响之后创建的任务，并写入 config.yaml。</p>
+            <div id="settingsMessage" class="message"></div>
+          </div>
+        </section>
+      </aside>
+
+      <div>
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">识别到的视频</h2>
+            <span id="detectionCount" class="count">0</span>
+          </div>
+          <section id="detectionList" class="detections">
+            <div class="empty"><strong>正在等待视频</strong>在微信 PC 端打开视频号视频，返回本页面即可点击下载。</div>
+          </section>
+        </section>
+
+        <section class="card" style="margin-top: 20px;">
+          <div class="card-header">
+            <h2 class="card-title">下载任务</h2>
+            <span id="taskCount" class="count">0</span>
+          </div>
+          <section id="taskList" class="tasks"><div class="empty">暂无下载任务</div></section>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const state = { detections: [], tasks: [], settings: {}, saving: false };
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
+    async function request(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      const payload = await response.json().catch(() => ({ code: 1, msg: "接口返回异常" }));
+      if (payload.code !== 0) throw new Error(payload.msg || "请求失败");
+      return payload.data;
+    }
+
+    function formatSize(bytes) {
+      if (!bytes || bytes <= 0) return "--";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / 1024 ** exponent).toFixed(exponent === 0 ? 0 : 1)} ${units[exponent]}`;
+    }
+
+    function formatDuration(seconds) {
+      if (!seconds || seconds <= 0) return "--";
+      const minute = Math.floor(seconds / 60);
+      const second = Math.round(seconds % 60);
+      return minute > 0 ? `${minute}分${String(second).padStart(2, "0")}秒` : `${second}秒`;
+    }
+
+    function relativeTime(value) {
+      const timestamp = new Date(value).getTime();
+      if (!Number.isFinite(timestamp)) return "";
+      const diff = Math.max(0, Date.now() - timestamp) / 1000;
+      if (diff < 60) return "刚刚";
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+      return new Date(timestamp).toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function renderDetections() {
+      const wrap = document.getElementById("detectionList");
+      document.getElementById("detectionCount").textContent = state.detections.length;
+      if (!state.detections.length) {
+        wrap.innerHTML = '<div class="empty"><strong>正在等待视频</strong>在微信 PC 端打开视频号视频，返回本页面即可点击下载。</div>';
+        return;
+      }
+
+      wrap.innerHTML = state.detections.map(item => {
+        const status = item.download_status || "";
+        const progress = Number(item.download_progress || 0);
+        const statusText = {
+          running: item.download_message || "微信页面下载中",
+          done: item.download_filepath || "下载完成",
+          error: item.download_message || "下载失败",
+        }[status] || "";
+        const statusLabel = { running: "下载中", done: "已完成", error: "失败" }[status] || "";
+        const buttonText = { running: "下载中", done: "再次下载", error: "重试" }[status] || "下载";
+        return `
+          <article class="detection" data-id="${escapeHtml(item.id)}">
+            <div class="cover">
+              ${item.cover_url ? `<img src="${escapeHtml(item.cover_url)}" alt="" referrerpolicy="no-referrer">` : ""}
+              <span class="cover-badge">${escapeHtml(item.type === "media" ? "视频" : item.type === "live" ? "直播" : "图文")}</span>
+            </div>
+            <div class="detection-body">
+              <h3 class="media-title">${escapeHtml(item.title || "未命名视频")}</h3>
+              <div class="meta"><span>${escapeHtml(item.contact?.nickname || "未知作者")}</span><span>${escapeHtml(relativeTime(item.last_seen_at))}</span></div>
+              <div class="meta"><span>时长 ${escapeHtml(formatDuration(item.duration))}</span><span>${escapeHtml(formatSize(item.size))}</span></div>
+              <div class="download-row">
+                <button class="button download" type="button" ${item.type === "media" && status !== "running" ? "" : "disabled"}>${buttonText}</button>
+              </div>
+              ${status ? `
+                <div class="detection-status" data-state="${escapeHtml(status)}">
+                  <div class="status-line">
+                    <span class="status-text" title="${escapeHtml(statusText)}">${escapeHtml(statusText)}</span>
+                    ${status === "running" ? `<span class="status-percent">${progress.toFixed(1)}%</span>` : `<span class="status-percent">${statusLabel}</span>`}
+                  </div>
+                  ${status === "running" ? `<div class="inline-progress"><span style="--value:${Math.max(0, Math.min(100, progress))}%"></span></div>` : ""}
+                </div>` : ""}
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    function taskProgress(task) {
+      const total = task.meta?.res?.size || 0;
+      const downloaded = task.progress?.downloaded || 0;
+      if (!total) return task.status === "done" ? 100 : 0;
+      return Math.max(0, Math.min(100, downloaded / total * 100));
+    }
+
+    function taskStatus(status) {
+      return ({ ready: "准备中", running: "下载中", pause: "已暂停", wait: "排队中", error: "失败", done: "已完成" })[status] || status;
+    }
+
+    function renderTasks() {
+      const wrap = document.getElementById("taskList");
+      document.getElementById("taskCount").textContent = state.tasks.length;
+      if (!state.tasks.length) {
+        wrap.innerHTML = '<div class="empty">暂无下载任务</div>';
+        return;
+      }
+      wrap.innerHTML = state.tasks.slice(0, 10).map(task => {
+        const percent = taskProgress(task);
+        const running = ["running", "wait", "ready"].includes(task.status);
+        return `
+          <article class="task" data-id="${escapeHtml(task.id)}">
+            <div>
+              <h3 class="task-title" title="${escapeHtml(task.name)}">${escapeHtml(task.name || "下载任务")}</h3>
+              <div class="progress"><span style="--value:${percent}%"></span></div>
+              <div class="task-meta">
+                <span>${escapeHtml(taskStatus(task.status))} · ${percent.toFixed(1)}%</span>
+                <span>${escapeHtml(formatSize(task.progress?.downloaded))} / ${escapeHtml(formatSize(task.meta?.res?.size))}</span>
+                <span>${escapeHtml(formatSize(task.progress?.speed))}/秒</span>
+              </div>
+            </div>
+            <div class="task-actions">
+              <button class="button ghost mini action" data-action="toggle" type="button">${running ? "暂停" : "继续"}</button>
+              <button class="button danger mini action" data-action="delete" type="button">删除</button>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    async function refreshData() {
+      try {
+        const [detectionData, taskData] = await Promise.all([
+          request("/api/detection/list"),
+          request("/api/task/list?page=1&page_size=10"),
+        ]);
+        state.detections = detectionData.list || [];
+        state.tasks = taskData.list || [];
+        renderDetections();
+        renderTasks();
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const data = await request("/api/status");
+        const element = document.getElementById("serviceStatus");
+        element.classList.toggle("waiting", !data.available);
+        element.lastElementChild.textContent = data.available ? "微信已连接" : "等待微信连接";
+      } catch (_) {
+        // 状态接口失败不影响视频列表展示。
+      }
+    }
+
+    async function loadSettings() {
+      try {
+        const data = await request("/api/settings");
+        state.settings = data;
+        document.getElementById("downloadDir").value = data.downloadDir || "";
+        renderDetections();
+      } catch (error) {
+        showMessage("settingsMessage", error.message, "error");
+      }
+    }
+
+    function showMessage(id, text, type = "") {
+      const element = document.getElementById(id);
+      element.textContent = text;
+      element.className = `message ${type}`;
+    }
+
+    document.getElementById("saveSettings").addEventListener("click", async event => {
+      if (state.saving) return;
+      state.saving = true;
+      event.currentTarget.disabled = true;
+      showMessage("settingsMessage", "正在保存...");
+      try {
+        const data = await request("/api/settings", {
+          method: "PUT",
+          body: JSON.stringify({ downloadDir: document.getElementById("downloadDir").value.trim() }),
+        });
+        document.getElementById("downloadDir").value = data.downloadDir;
+        showMessage("settingsMessage", "保存成功", "success");
+      } catch (error) {
+        showMessage("settingsMessage", error.message, "error");
+      } finally {
+        state.saving = false;
+        event.currentTarget.disabled = false;
+      }
+    });
+
+    document.getElementById("openDir").addEventListener("click", async () => {
+      try { await request("/api/open_download_dir", { method: "POST", body: "{}" }); }
+      catch (error) { showMessage("settingsMessage", error.message, "error"); }
+    });
+
+    document.getElementById("detectionList").addEventListener("click", async event => {
+      const button = event.target.closest("button.download");
+      if (!button || button.disabled) return;
+      const card = button.closest(".detection");
+      button.disabled = true;
+      button.textContent = "创建中";
+      try {
+        await request(`/api/detection/${encodeURIComponent(card.dataset.id)}/download`, {
+          method: "POST",
+          body: "{}",
+        });
+        button.textContent = "已创建";
+        await refreshData();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = "下载";
+        alert(error.message);
+      }
+    });
+
+    document.getElementById("taskList").addEventListener("click", async event => {
+      const button = event.target.closest("button.action");
+      if (!button) return;
+      const taskElement = button.closest(".task");
+      const action = button.dataset.action;
+      try {
+        if (action === "delete") {
+          await request("/api/task/delete", { method: "POST", body: JSON.stringify({ id: taskElement.dataset.id }) });
+        } else {
+          const status = state.tasks.find(item => item.id === taskElement.dataset.id)?.status;
+          const endpoint = ["running", "wait", "ready"].includes(status) ? "/api/task/pause" : "/api/task/resume";
+          await request(endpoint, { method: "POST", body: JSON.stringify({ id: taskElement.dataset.id }) });
+        }
+        await refreshData();
+      } catch (error) {
+        alert(error.message);
+      }
+    });
+
+    loadSettings();
+    refreshStatus();
+    refreshData();
+    setInterval(refreshData, 2000);
+    setInterval(refreshStatus, 5000);
+  </script>
+</body>
+</html>

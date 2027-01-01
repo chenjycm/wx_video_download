@@ -1,0 +1,10 @@
+{
+  "name": "wx-channels-download-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "微信视频号下载器桌面前端",
+  "scripts": {
+    "dev": "echo '开发模式由 Wails 提供'",
+    "build": "echo '静态前端无需构建'"
+  }
+}

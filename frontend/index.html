@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>微信视频号下载器</title>
+  <link rel="icon" type="image/png" href="appicon.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17211d;
+      --muted: #5b6862;
+      --line: #d9d5ca;
+      --panel: rgba(255, 255, 255, .88);
+      --panel-strong: #ffffff;
+      --accent: #00786f;
+      --accent-dark: #005d57;
+      --accent-soft: #dcf3ef;
+      --warning: #8a5d19;
+      --danger: #b83d3d;
+      --shadow: 0 14px 34px rgba(23, 33, 29, .10);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-width: 280px; min-height: 100%; }
+
+    body {
+      font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 0% 0%, rgba(0, 120, 111, .18), transparent 18rem),
+        radial-gradient(circle at 100% 4%, rgba(238, 171, 78, .20), transparent 14rem),
+        linear-gradient(165deg, #fbf8f1 0%, #f2f5f1 55%, #e7efeb 100%);
+    }
+
+    .app-shell { width: min(440px, 100%); margin: 0 auto; padding: 10px 10px 18px; }
+    .topbar {
+      position: sticky; top: 8px; z-index: 20; display: grid; gap: 10px;
+      padding: 11px; border: 1px solid rgba(255,255,255,.66); border-radius: var(--radius);
+      background: rgba(255,255,255,.80); backdrop-filter: blur(18px); box-shadow: var(--shadow);
+    }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand-mark {
+      width: 36px; height: 36px; flex: 0 0 auto; overflow: hidden;
+      background: white; border: 1px solid rgba(23,33,29,.08);
+      border-radius: 11px; box-shadow: 0 7px 16px rgba(23,33,29,.12);
+    }
+    .brand-copy { min-width: 0; }
+    .brand h1 { margin: 0; font-size: 15px; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .top-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 7px; }
+
+    .status {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-width: 0; padding: 8px 7px; color: var(--accent-dark); font-size: 11px;
+      font-weight: 720; background: var(--accent-soft); border: 1px solid rgba(0,120,111,.17);
+      border-radius: 999px; white-space: nowrap;
+    }
+    .status.waiting { color: var(--warning); background: #fff2d6; border-color: #e7d3a2; }
+    .status-dot { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; animation: pulse 1.8s ease-in-out infinite; }
+    .status > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+    .button {
+      appearance: none; border: 0; display: inline-flex; align-items: center;
+      justify-content: center; gap: 5px; padding: 8px 10px; color: white;
+      font: inherit; font-size: 12px; font-weight: 750; cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      border-radius: 10px; transition: filter .18s; white-space: nowrap;
+    }
+    .button:hover { filter: brightness(1.05); }
+    .button:disabled { opacity: .55; cursor: not-allowed; }
+    .button.ghost { color: var(--accent-dark); background: var(--accent-soft); }
+    .button.icon { width: 33px; padding: 8px 0; }
+    .button.download { width: 62px; height: 33px; padding: 0; font-size: 12px; }
+    .service-toggle.running { background: linear-gradient(135deg, #c95c5c, #a33535); }
+    .service-toggle { padding-inline: 10px; }
+
+    .notice {
+      display: grid; gap: 8px; margin-top: 8px; padding: 10px;
+      color: var(--warning); background: #fff7e2; border: 1px solid #ecd9a7;
+      border-radius: 13px; font-size: 11px; line-height: 1.55;
+    }
+    .notice strong { color: #644011; }
+    .notice span { display: block; }
+    .notice .button { justify-self: start; }
+    .service-message { min-height: 16px; margin: 6px 2px 0; color: var(--danger); font-size: 10.5px; text-align: right; }
+
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin: 10px 2px 7px;
+    }
+    .toolbar-copy { min-width: 0; }
+    .toolbar-copy h2 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+    .toolbar-copy p { margin: 2px 0 0; color: var(--muted); font-size: 10.5px; }
+    .toolbar-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 6px; }
+    .count {
+      min-width: 26px; padding: 4px 8px; text-align: center; font-size: 11px;
+      font-weight: 750; color: var(--accent-dark); background: var(--accent-soft);
+      border: 1px solid rgba(0,120,111,.14); border-radius: 999px;
+    }
+    .clear-button {
+      height: 27px; padding: 0 9px; font-size: 11px;
+      color: #8a4535; background: #f7e6de;
+    }
+    .clear-button:disabled { color: #a78a80; background: #f1ece8; }
+
+    .card {
+      background: var(--panel); border: 1px solid rgba(255,255,255,.70);
+      border-radius: var(--radius); box-shadow: 0 10px 26px rgba(23,33,29,.07); overflow: hidden;
+    }
+    .detections { display: flex; flex-direction: column; gap: 7px; padding: 9px; min-height: 320px; align-content: start; }
+    .detection {
+      display: grid; grid-template-columns: 54px minmax(0, 1fr) 66px; gap: 12px 10px;
+      align-items: center; padding: 8px; background: var(--panel-strong);
+      border: 1px solid var(--line); border-radius: 13px;
+      animation: enter .22s ease both;
+    }
+    .cover {
+      position: relative; display: grid; place-items: center; width: 54px; height: 54px;
+      flex: 0 0 auto; overflow: hidden; color: #d9ece7;
+      background: linear-gradient(140deg, #22352f, #4c6760); border-radius: 12px;
+    }
+    .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .cover-fallback { font-size: 11px; font-weight: 750; }
+    .cover-badge {
+      position: absolute; right: 3px; bottom: 3px; padding: 1px 4px; color: #f8fbf9;
+      font-size: 8.5px; font-weight: 750; background: rgba(13,24,20,.76); border-radius: 4px;
+    }
+    .detection-main { display: grid; gap: 4px; min-width: 0; padding-right: 3px; }
+    .media-title {
+      margin: 0; font-size: 12.5px; line-height: 1.35; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .source-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) 28px;
+      align-items: start; gap: 5px;
+    }
+    .source-link {
+      min-width: 0; color: var(--accent-dark); font-size: 10px;
+      font-weight: 650; line-height: 1.4; text-align: left; text-decoration: none;
+      overflow-wrap: anywhere; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .source-link:hover { text-decoration: underline; }
+    .source-link.muted { color: var(--muted); pointer-events: none; }
+    .copy-link {
+      appearance: none; display: grid; place-items: center; width: 28px; height: 28px;
+      flex: 0 0 auto; color: var(--accent-dark); font: inherit; cursor: pointer;
+      background: var(--accent-soft); border: 1px solid rgba(0,120,111,.15);
+      border-radius: 8px; transition: filter .18s;
+    }
+    .copy-link:hover { filter: brightness(.97); }
+    .copy-link:disabled { opacity: .45; cursor: not-allowed; }
+    .copy-link svg { width: 13px; height: 13px; }
+    .row-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10.5px; }
+    .row-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-meta .separator { flex: 0 0 auto; opacity: .45; }
+
+    .status-box {
+      grid-column: 1 / -1; display: none; gap: 5px; padding: 7px 8px;
+      color: var(--muted); font-size: 10.5px; line-height: 1.45;
+      background: #f5f7f5; border: 1px solid #e1e6e1; border-radius: 9px;
+    }
+    .status-box.visible { display: grid; }
+    .status-box[data-state="running"] { color: var(--accent-dark); background: var(--accent-soft); border-color: rgba(0,120,111,.2); }
+    .status-box[data-state="error"] { color: var(--danger); background: #fdf0ef; border-color: rgba(184,61,61,.2); }
+    .status-box[data-state="done"] { color: var(--accent-dark); background: #edf9f4; border-color: rgba(0,120,111,.16); }
+    .status-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+    .status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status-percent { flex: 0 0 auto; font-weight: 760; }
+    .inline-progress { height: 4px; background: rgba(255,255,255,.82); border-radius: 999px; overflow: hidden; }
+    .inline-progress span { display: block; width: 0; height: 100%; background: currentColor; border-radius: inherit; transition: width .3s ease; }
+
+    .empty { display: grid; place-items: center; padding: 52px 16px; color: var(--muted); text-align: center; font-size: 11.5px; line-height: 1.8; }
+    .empty strong { display: block; color: var(--ink); font-size: 13.5px; }
+    .empty-icon { display: grid; place-items: center; width: 43px; height: 43px; margin-bottom: 8px; color: var(--accent-dark); background: var(--accent-soft); border-radius: 13px; }
+    .empty-icon svg { width: 19px; height: 19px; }
+
+    .modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 14px; background: rgba(20,30,26,.36); backdrop-filter: blur(5px); }
+    .modal-panel { width: min(340px, 100%); padding: 15px; background: white; border-radius: 17px; box-shadow: 0 24px 62px rgba(20,30,26,.25); }
+    .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 15px; }
+    .modal-header h2 { margin: 0; font-size: 16px; }
+    .modal-header p { margin: 4px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+    .icon-button { appearance: none; display: grid; place-items: center; width: 29px; height: 29px; flex: 0 0 auto; color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; background: #f2f4f1; border: 0; border-radius: 9px; }
+    .setting-list { display: grid; gap: 13px; }
+    .setting-field { display: grid; gap: 6px; }
+    .setting-label { color: var(--muted); font-size: 11.5px; font-weight: 750; }
+    .path-row { display: grid; gap: 7px; }
+    .path-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .modal-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 16px; }
+    .message { min-height: 17px; margin: 9px 0 0; color: var(--muted); font-size: 10.5px; }
+    .message.error { color: var(--danger); font-weight: 700; }
+    .message.success { color: var(--accent-dark); font-weight: 700; }
+
+    input[type="text"] {
+      min-width: 0; width: 100%; padding: 9px 9px; color: var(--ink);
+      font: inherit; font-size: 11.5px; background: white;
+      border: 1px solid var(--line); border-radius: 9px; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,120,111,.12); }
+
+    .toast { position: fixed; right: 12px; bottom: 12px; left: 12px; z-index: 200; padding: 10px 11px; color: white; font-size: 11.5px; line-height: 1.55; background: #263832; border-radius: 11px; box-shadow: 0 14px 34px rgba(20,30,26,.22); animation: toast-in .2s ease both; }
+    .toast.error { background: #a33535; }
+
+    svg { width: 17px; height: 17px; }
+    .brand-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .button svg { width: 14px; height: 14px; }
+    @keyframes pulse { 0%,100% { opacity: .42; } 50% { opacity: 1; } }
+    @keyframes enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    @media (max-width: 390px) {
+      .app-shell { padding-inline: 7px; }
+      .detection { grid-template-columns: 48px minmax(0, 1fr) 60px; gap: 10px 8px; }
+      .cover { width: 48px; height: 48px; border-radius: 11px; }
+      .button.download { width: 56px; }
+      .brand p { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-mark" src="appicon.png" alt="应用图标">
+        <div class="brand-copy">
+          <h1>微信视频号下载器</h1>
+          <p>自动识别当前浏览的视频</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div id="serviceStatus" class="status waiting" role="status"><span class="status-dot"></span><span>服务未启动</span></div>
+        <button id="serviceToggle" class="button service-toggle" type="button">启动服务</button>
+        <button id="openSettings" class="button ghost icon" type="button" aria-haspopup="dialog" aria-label="打开设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="certNotice" class="notice" hidden>
+      <span><strong>尚未安装 HTTPS 根证书</strong>首次使用需安装证书，否则无法识别视频号视频。</span>
+      <button id="installCert" class="button" type="button">安装证书</button>
+    </section>
+    <section id="liteappNotice" class="notice" hidden>
+      <span><strong>检测到视频号使用 LiteApp 本地渲染</strong>页面不经过代理，无法识别视频，请修复后重启微信。</span>
+      <button id="fixLiteapp" class="button" type="button">一键修复</button>
+    </section>
+    <div id="serviceMessage" class="service-message" role="status"></div>
+
+    <div class="toolbar">
+      <div class="toolbar-copy">
+        <h2>识别到的视频</h2>
+        <p>在微信里上下切换后会自动添加</p>
+      </div>
+      <div class="toolbar-actions">
+        <span id="detectionCount" class="count">0</span>
+        <button id="clearDetections" class="button clear-button" type="button" disabled>清除</button>
+      </div>
+    </div>
+
+    <section id="detectionPanel" class="card">
+      <section id="detectionList" class="detections" aria-live="polite"></section>
+    </section>
+  </main>
+
+  <div id="settingsModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsTitle">下载设置</h2>
+          <p>设置只影响之后创建的下载任务，已开始的任务保持原路径。</p>
+        </div>
+        <button id="closeSettings" class="icon-button" type="button" aria-label="关闭设置">×</button>
+      </div>
+      <div class="setting-list">
+        <div class="setting-field">
+          <label class="setting-label" for="downloadDir">下载目录</label>
+          <div class="path-row">
+            <input id="downloadDir" type="text" spellcheck="false" autocomplete="off">
+            <div class="path-actions">
+              <button id="openDir" class="button ghost" type="button">打开文件夹</button>
+              <button id="chooseDir" class="button ghost" type="button">选择文件夹</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="settingsMessage" class="message"></div>
+      <div class="modal-footer">
+        <button id="cancelSettings" class="button ghost" type="button">取消</button>
+        <button id="saveSettings" class="button" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      detections: [],
+      settings: { downloadDir: "" },
+      saving: false,
+      clearing: false,
+      running: false,
+      switching: false,
+      apiBase: "",
+    };
+    const detectionNodes = new Map();
+    let toastTimer = null;
+
+    const bridge = () => window.go?.main?.App;
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[ch]);
+    const setText = (element, text) => {
+      if (element.textContent !== text) element.textContent = text;
+    };
+
+    function waitForBridge(timeout = 5000) {
+      return new Promise(resolve => {
+        const app = bridge();
+        if (app) {
+          resolve(app);
+          return;
+        }
+        const startedAt = Date.now();
+        const timer = setInterval(() => {
+          const found = bridge();
+          if (found || Date.now() - startedAt >= timeout) {
+            clearInterval(timer);
+            resolve(found || null);
+          }
+        }, 100);
+      });
+    }
+
+    async function request(url, options = {}) {
+      const response = await fetch(`${state.apiBase}${url}`, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      const payload = await response.json().catch(() => ({ code: 1, msg: "接口返回异常" }));
+      if (payload.code !== 0) throw new Error(payload.msg || "请求失败");
+      return payload.data;
+    }
+
+    function serviceMessage(text, isError = true) {
+      const element = document.getElementById("serviceMessage");
+      element.textContent = text || "";
+      element.style.color = isError ? "var(--danger)" : "var(--accent-dark)";
+    }
+
+    function showToast(message, isError = false) {
+      let toast = document.querySelector(".toast");
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.className = "toast";
+        toast.setAttribute("role", "status");
+        document.body.appendChild(toast);
+      }
+      toast.className = `toast${isError ? " error" : ""}`;
+      toast.textContent = message;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.remove(), 3600);
+    }
+
+    function renderServiceState() {
+      const button = document.getElementById("serviceToggle");
+      button.textContent = state.switching ? (state.running ? "停止中..." : "启动中...") : (state.running ? "停止服务" : "启动服务");
+      button.disabled = state.switching;
+      button.classList.toggle("running", state.running);
+      const status = document.getElementById("serviceStatus");
+      status.classList.toggle("waiting", !state.running);
+      setText(status.lastElementChild, state.running ? "等待微信连接" : "服务未启动");
+    }
+
+    function formatSize(bytes) {
+      if (!bytes || bytes <= 0) return "--";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / 1024 ** exponent).toFixed(exponent === 0 ? 0 : 1)} ${units[exponent]}`;
+    }
+
+    function formatDuration(seconds) {
+      if (!seconds || seconds <= 0) return "--";
+      const minute = Math.floor(seconds / 60);
+      const second = Math.round(seconds % 60);
+      return minute > 0 ? `${minute}分${String(second).padStart(2, "0")}秒` : `${second}秒`;
+    }
+
+    function relativeTime(value) {
+      const timestamp = new Date(value).getTime();
+      if (!Number.isFinite(timestamp)) return "";
+      const diff = Math.max(0, Date.now() - timestamp) / 1000;
+      if (diff < 60) return "刚刚";
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+      return new Date(timestamp).toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function setEmpty(wrap, visible, running) {
+      let empty = wrap.querySelector(".empty");
+      if (visible && !empty) {
+        empty = document.createElement("div");
+        empty.className = "empty";
+        wrap.appendChild(empty);
+      }
+      if (!empty) return;
+      empty.hidden = !visible;
+      const title = running ? "正在等待视频" : "服务未启动";
+      const description = running ? "在微信 PC 端打开或切换视频号视频；已打开的旧页面需要重新打开一次。" : "点击右上角「启动服务」，再打开微信中的视频号视频。";
+      if (empty.dataset.type !== "detection") {
+        empty.dataset.type = "detection";
+        empty.innerHTML = `<div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v4l4-2Z"/></svg></div><strong></strong><span></span>`;
+      }
+      setText(empty.querySelector("strong"), title);
+      setText(empty.querySelector("span"), description);
+    }
+
+    function createDetectionCard(item) {
+      const card = document.createElement("article");
+      card.className = "detection";
+      card.dataset.id = item.id;
+      card.dataset.downloadStatus = "";
+      card.dataset.downloadFilepath = "";
+      card.dataset.sourceUrl = "";
+      card.innerHTML = `
+        <div class="cover">
+          <img alt="" referrerpolicy="no-referrer" hidden>
+          <span class="cover-fallback"></span>
+        </div>
+        <div class="detection-main">
+          <h3 class="media-title"></h3>
+          <div class="source-row">
+            <a class="source-link" target="_blank" rel="noreferrer"></a>
+            <button class="copy-link" type="button" aria-label="复制视频链接" title="复制视频链接" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+          <div class="row-meta">
+            <span class="nickname"></span>
+            <span class="separator">·</span>
+            <span class="duration"></span>
+            <span class="separator">·</span>
+            <span class="size"></span>
+          </div>
+        </div>
+        <button class="button download" type="button">下载</button>
+        <div class="status-box" data-state="">
+          <div class="status-line"><span class="status-text"></span><span class="status-percent"></span></div>
+          <div class="inline-progress" hidden><span></span></div>
+        </div>`;
+      const source = card.querySelector(".source-link");
+      source.addEventListener("click", event => {
+        if (source.classList.contains("muted")) event.preventDefault();
+      });
+      return card;
+    }
+
+    function updateDetectionCard(card, item) {
+      const cover = card.querySelector(".cover img");
+      if (item.cover_url && cover.getAttribute("src") !== item.cover_url) {
+        cover.src = item.cover_url;
+        cover.hidden = false;
+      } else if (!item.cover_url) {
+        cover.removeAttribute("src");
+        cover.hidden = true;
+      }
+      setText(
+        card.querySelector(".cover-fallback"),
+        item.type === "live" ? "直播" : item.type === "picture" ? "图文" : "视频",
+      );
+      setText(card.querySelector(".media-title"), item.title || "未命名视频");
+      const source = card.querySelector(".source-link");
+      const copyButton = card.querySelector(".copy-link");
+      const sourceUrl = item.source_url || "";
+      card.dataset.sourceUrl = sourceUrl;
+      if (item.source_url && item.source_url.startsWith("https://channels.weixin.qq.com/")) {
+        source.href = item.source_url;
+        source.classList.remove("muted");
+        copyButton.disabled = false;
+      } else {
+        source.removeAttribute("href");
+        source.classList.add("muted");
+        copyButton.disabled = true;
+      }
+      source.title = sourceUrl;
+      setText(source, sourceUrl || "未获取到视频链接");
+      setText(card.querySelector(".nickname"), item.contact?.nickname || "未知作者");
+      setText(card.querySelector(".duration"), formatDuration(item.duration));
+      setText(
+        card.querySelector(".size"),
+        item.size_confirmed ? formatSize(item.size) : "大小待确认",
+      );
+
+      const status = item.download_status || "";
+      card.dataset.downloadStatus = status;
+      card.dataset.downloadFilepath = item.download_filepath || "";
+      const button = card.querySelector("button.download");
+      button.disabled = item.type !== "media" || status === "running";
+      if (!button.dataset.pending) {
+        setText(button, ({ running: "下载中", done: "打开", error: "重试" })[status] || "下载");
+      }
+
+      const box = card.querySelector(".status-box");
+      box.classList.toggle("visible", Boolean(status));
+      box.dataset.state = status;
+      const statusText = ({
+        running: item.download_message || "微信页面下载中",
+        done: item.download_filepath || "下载完成",
+        error: item.download_message || "下载失败",
+      })[status] || "";
+      const textField = card.querySelector(".status-text");
+      setText(textField, statusText);
+      textField.title = statusText;
+      const progress = Math.max(0, Math.min(100, Number(item.download_progress || 0)));
+      const progressArea = card.querySelector(".inline-progress");
+      progressArea.hidden = status !== "running";
+      progressArea.firstElementChild.style.width = `${status === "done" ? 100 : progress}%`;
+      setText(card.querySelector(".status-percent"), status === "running" ? `${progress.toFixed(1)}%` : ({ done: "已完成", error: "失败" })[status] || "");
+    }
+
+    function renderDetections() {
+      const wrap = document.getElementById("detectionList");
+      document.getElementById("detectionCount").textContent = state.detections.length;
+      const hasRunning = state.detections.some(item => item.download_status === "running");
+      const clearButton = document.getElementById("clearDetections");
+      clearButton.disabled = state.clearing || !state.running || state.detections.length === 0 || hasRunning;
+      clearButton.title = hasRunning ? "有视频正在下载，暂不能清除" : "清空识别到的视频列表";
+      const validIds = new Set(state.detections.map(item => item.id));
+      for (const [id, node] of detectionNodes) {
+        if (!validIds.has(id)) {
+          node.remove();
+          detectionNodes.delete(id);
+        }
+      }
+
+      let anchor = wrap.firstElementChild;
+      for (const item of state.detections) {
+        let card = detectionNodes.get(item.id);
+        if (!card) {
+          card = createDetectionCard(item);
+          detectionNodes.set(item.id, card);
+        }
+        updateDetectionCard(card, item);
+        if (anchor?.classList.contains("empty")) anchor = anchor.nextElementSibling;
+        if (anchor !== card) wrap.insertBefore(card, anchor);
+        else anchor = anchor.nextElementSibling;
+      }
+      while (anchor) {
+        const next = anchor.nextElementSibling;
+        anchor.remove();
+        anchor = next;
+      }
+      setEmpty(wrap, state.detections.length === 0, state.running);
+    }
+
+    function renderStoppedData() {
+      state.detections = [];
+      renderDetections();
+    }
+
+    async function refreshData() {
+      if (!state.running) {
+        renderStoppedData();
+        return;
+      }
+      try {
+        const detectionData = await request("/api/detection/list");
+        state.detections = detectionData.list || [];
+        renderDetections();
+      } catch (error) {
+        console.error("刷新列表失败", error.message);
+      }
+    }
+
+    async function refreshStatus() {
+      if (!state.running) {
+        renderServiceState();
+        return;
+      }
+      try {
+        const data = await request("/api/status");
+        const element = document.getElementById("serviceStatus");
+        element.classList.toggle("waiting", !data.available);
+        setText(element.lastElementChild, data.available ? "微信已连接" : "等待微信连接");
+      } catch (_) {
+        // 状态接口失败不影响列表展示。
+      }
+    }
+
+    function fillSettingsForm() {
+      document.getElementById("downloadDir").value = state.settings.downloadDir || "";
+    }
+
+    async function loadSettings(force = false) {
+      if (state.running) {
+        try {
+          state.settings = { ...state.settings, ...(await request("/api/settings")) };
+        } catch (error) {
+          showMessage("settingsMessage", error.message, "error");
+        }
+      }
+      if (force) fillSettingsForm();
+      renderDetections();
+    }
+
+    function showMessage(id, text, type = "") {
+      const element = document.getElementById(id);
+      element.textContent = text || "";
+      element.className = `message ${type}`;
+    }
+
+    async function refreshLiteAppNotice() {
+      const app = bridge();
+      if (!app) return;
+      const notice = document.getElementById("liteappNotice");
+      try {
+        const status = await app.GetLiteAppStatus();
+        notice.hidden = !(status.found && status.handleFinderEnabled);
+      } catch (_) {
+        notice.hidden = true;
+      }
+    }
+
+    document.getElementById("fixLiteapp").addEventListener("click", async () => {
+      const app = bridge();
+      if (!app) return;
+      const button = document.getElementById("fixLiteapp");
+      button.disabled = true;
+      button.textContent = "修复中...";
+      try {
+        const message = await app.FixLiteAppConfig();
+        document.getElementById("liteappNotice").hidden = true;
+        serviceMessage(message, false);
+      } catch (error) {
+        serviceMessage(error.message || "修复失败");
+      } finally {
+        button.disabled = false;
+        button.textContent = "一键修复";
+      }
+    });
+
+    async function initDesktop() {
+      const app = await waitForBridge();
+      if (!app) {
+        serviceMessage("桌面桥接初始化失败，请重新打开应用");
+        return;
+      }
+      const info = await app.GetServiceInfo();
+      state.running = Boolean(info.running);
+      state.apiBase = info.apiBase || "http://127.0.0.1:2022";
+      state.settings = { ...state.settings, downloadDir: info.downloadDir || "" };
+      document.getElementById("certNotice").hidden = info.certInstalled;
+      await refreshLiteAppNotice();
+      if (state.running) await Promise.all([loadSettings(), refreshStatus(), refreshData()]);
+      else renderStoppedData();
+      fillSettingsForm();
+      renderServiceState();
+    }
+
+    document.getElementById("serviceToggle").addEventListener("click", async () => {
+      if (state.switching) return;
+      const app = bridge();
+      if (!app) {
+        serviceMessage("桌面桥接未初始化，请重新打开应用");
+        return;
+      }
+      state.switching = true;
+      serviceMessage(state.running ? "正在停止服务..." : "正在启动服务...", false);
+      renderServiceState();
+      try {
+        if (state.running) {
+          await app.StopServices();
+          state.running = false;
+          state.apiBase = (await app.GetServiceInfo()).apiBase || state.apiBase;
+          renderStoppedData();
+          serviceMessage("服务已停止，系统代理已恢复", false);
+        } else {
+          await app.StartServices();
+          state.running = true;
+          const info = await app.GetServiceInfo();
+          state.apiBase = info.apiBase || state.apiBase;
+          state.settings.downloadDir = info.downloadDir || state.settings.downloadDir;
+          document.getElementById("certNotice").hidden = info.certInstalled;
+          refreshLiteAppNotice();
+          serviceMessage("服务已启动；已打开的微信视频页请重新打开一次", false);
+          fillSettingsForm();
+          await Promise.all([loadSettings(), refreshStatus(), refreshData()]);
+        }
+      } catch (error) {
+        serviceMessage(error.message || "服务状态切换失败");
+        try {
+          state.running = Boolean((await app.GetServiceInfo()).running);
+        } catch (_) {
+          state.running = false;
+        }
+      } finally {
+        state.switching = false;
+        renderServiceState();
+      }
+    });
+
+    document.getElementById("installCert").addEventListener("click", async () => {
+      const app = bridge();
+      if (!app) return;
+      const button = document.getElementById("installCert");
+      button.disabled = true;
+      button.textContent = "安装中...";
+      try {
+        await app.InstallCertificate();
+        document.getElementById("certNotice").hidden = true;
+        serviceMessage("证书安装成功", false);
+      } catch (error) {
+        serviceMessage(error.message || "证书安装失败");
+      } finally {
+        button.disabled = false;
+        button.textContent = "安装证书";
+      }
+    });
+
+    const settingsModal = document.getElementById("settingsModal");
+    function openSettings() {
+      fillSettingsForm();
+      showMessage("settingsMessage", "");
+      settingsModal.hidden = false;
+      document.getElementById("downloadDir").focus();
+    }
+    function closeSettings() {
+      settingsModal.hidden = true;
+    }
+
+    document.getElementById("openSettings").addEventListener("click", openSettings);
+    document.getElementById("closeSettings").addEventListener("click", closeSettings);
+    document.getElementById("cancelSettings").addEventListener("click", closeSettings);
+    settingsModal.addEventListener("click", event => {
+      if (event.target === settingsModal) closeSettings();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !settingsModal.hidden) closeSettings();
+    });
+
+    document.getElementById("saveSettings").addEventListener("click", async event => {
+      if (state.saving) return;
+      state.saving = true;
+      event.currentTarget.disabled = true;
+      showMessage("settingsMessage", "正在保存...");
+      try {
+        const data = await request("/api/settings", {
+          method: "PUT",
+          body: JSON.stringify({
+            downloadDir: document.getElementById("downloadDir").value.trim(),
+          }),
+        });
+        state.settings = { ...state.settings, ...data };
+        fillSettingsForm();
+        showMessage("settingsMessage", "保存成功", "success");
+        showToast("下载设置已保存");
+        renderDetections();
+      } catch (error) {
+        showMessage("settingsMessage", error.message, "error");
+      } finally {
+        state.saving = false;
+        event.currentTarget.disabled = false;
+      }
+    });
+
+    document.getElementById("openDir").addEventListener("click", async () => {
+      const app = bridge();
+      if (!app) {
+        showMessage("settingsMessage", "桌面桥接未初始化，请重新打开应用", "error");
+        return;
+      }
+      try {
+        await app.OpenDownloadDirectory(document.getElementById("downloadDir").value.trim());
+      } catch (error) {
+        showMessage("settingsMessage", error.message, "error");
+      }
+    });
+
+    document.getElementById("chooseDir").addEventListener("click", async event => {
+      const app = bridge();
+      if (!app) {
+        showMessage("settingsMessage", "桌面桥接未初始化，请重新打开应用", "error");
+        return;
+      }
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.textContent = "选择中...";
+      try {
+        const dir = await app.SelectDownloadDirectory(document.getElementById("downloadDir").value.trim());
+        if (dir) {
+          document.getElementById("downloadDir").value = dir;
+          showMessage("settingsMessage", "已选择文件夹，保存设置后生效", "");
+        }
+      } catch (error) {
+        showMessage("settingsMessage", error.message, "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "选择文件夹";
+      }
+    });
+
+    document.getElementById("clearDetections").addEventListener("click", async event => {
+      if (state.clearing) return;
+      const button = event.currentTarget;
+      if (button.disabled) return;
+      state.clearing = true;
+      button.disabled = true;
+      button.textContent = "清除中";
+      try {
+        await request("/api/detection/clear", { method: "POST", body: "{}" });
+        state.detections = [];
+        renderDetections();
+        showToast("识别列表已清空");
+      } catch (error) {
+        showToast(error.message || "清空识别列表失败", true);
+      } finally {
+        state.clearing = false;
+        button.textContent = "清除";
+        renderDetections();
+      }
+    });
+
+    document.getElementById("detectionList").addEventListener("click", async event => {
+      const copyButton = event.target.closest("button.copy-link");
+      if (copyButton) {
+        if (copyButton.disabled) return;
+        const app = bridge();
+        if (!app) {
+          showToast("桌面桥接未初始化，请重新打开应用", true);
+          return;
+        }
+        const card = copyButton.closest(".detection");
+        copyButton.disabled = true;
+        try {
+          await app.CopyVideoLink(card.dataset.sourceUrl || "");
+          showToast("视频链接已复制");
+        } catch (error) {
+          showToast(error.message || "复制视频链接失败", true);
+        } finally {
+          copyButton.disabled = false;
+        }
+        return;
+      }
+
+      const button = event.target.closest("button.download");
+      if (!button || button.disabled) return;
+      const card = button.closest(".detection");
+      if (card.dataset.downloadStatus === "done") {
+        const app = bridge();
+        if (!app) {
+          showToast("桌面桥接未初始化，请重新打开应用", true);
+          return;
+        }
+        button.dataset.pending = "1";
+        button.disabled = true;
+        setText(button, "打开中");
+        try {
+          await app.ShowDownloadFile(card.dataset.downloadFilepath || "");
+        } catch (error) {
+          showToast(error.message || "打开下载文件夹失败", true);
+        } finally {
+          delete button.dataset.pending;
+          button.disabled = false;
+          setText(button, "打开");
+        }
+        return;
+      }
+      button.dataset.pending = "1";
+      button.disabled = true;
+      setText(button, "创建中");
+      try {
+        await request(`/api/detection/${encodeURIComponent(card.dataset.id)}/download`, {
+          method: "POST",
+          body: "{}",
+        });
+        delete button.dataset.pending;
+        setText(button, "已创建");
+        await refreshData();
+      } catch (error) {
+        delete button.dataset.pending;
+        button.disabled = false;
+        setText(button, "下载");
+        showToast(error.message, true);
+      }
+    });
+
+    initDesktop();
+    renderServiceState();
+    renderDetections();
+    setInterval(refreshData, 2000);
+    setInterval(refreshStatus, 5000);
+  </script>
+</body>
+</html>

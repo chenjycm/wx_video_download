@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "wx_channels_download",
+  "outputfilename": "wx_video_download",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "wx_channels_download"
+  },
+  "info": {
+    "companyName": "wx_channels_download",
+    "productName": "微信视频号下载器",
+    "productVersion": "260317",
+    "copyright": "Copyright © wx_channels_download",
+    "comments": "识别并下载微信视频号视频"
+  }
+}
