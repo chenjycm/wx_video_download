@@ -149,6 +149,7 @@ func toSunnyTarget(t *TargetConfig) *SunnyNetTargetConfig {
 func (c *sunnyBridgeContext) Req() *ContextReq {
 	if c.impl == nil || c.impl.Req == nil {
 		return &ContextReq{
+			Method: "",
 			URL: &ContextURL{
 				Path:     "",
 				Hostname: func() string { return "" },
@@ -160,6 +161,7 @@ func (c *sunnyBridgeContext) Req() *ContextReq {
 	}
 	r := c.impl.Req()
 	return &ContextReq{
+		Method: r.Method,
 		URL: &ContextURL{
 			Path:     r.URL.Pathname,
 			Hostname: r.URL.Hostname,

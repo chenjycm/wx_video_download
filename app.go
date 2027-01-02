@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -41,6 +42,7 @@ type App struct {
 
 	mu             sync.Mutex
 	running        bool
+	stop_ch        chan struct{}
 	manager        *manager.ServerManager
 	apiServer      *api.APIServer
 	interceptorSrv *interceptor.InterceptorServer
@@ -221,6 +223,8 @@ func (a *App) StartServices() error {
 	interceptor_srv.Interceptor.AddVariable("downloadMaxRunning", api_cfg.MaxRunning)
 	interceptor_srv.Interceptor.AddVariable("downloadDir", api_cfg.DownloadDir)
 
+	stop_ch := make(chan struct{})
+	a.stop_ch = stop_ch
 	if err := mgr.StartServer("api"); err != nil {
 		return fmt.Errorf("启动 API 服务失败：%w", err)
 	}
@@ -233,6 +237,42 @@ func (a *App) StartServices() error {
 	a.apiServer = api_srv
 	a.interceptorSrv = interceptor_srv
 	a.running = true
+
+	// LiteApp 注入依赖 libpag SDK 从网络重新加载，启动时异步清理
+	// XWeb 缓存（按微信版本标记，只清一次）。微信运行中时轮询等待
+	// 微信退出后自动完成清理。
+	go func() {
+		version_ctx, version_cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		version := liteapp.WeChatVersion(version_ctx)
+		version_cancel()
+		if version == "" {
+			version = "app-" + a.cfg.Version
+		}
+		for {
+			clean_ctx, clean_cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			result, err := liteapp.CleanSDKCache(clean_ctx, version, func() (bool, error) {
+				return liteapp.WeChatRunning(clean_ctx)
+			})
+			clean_cancel()
+			if err != nil {
+				a.logger.Warn().Err(err).Msg("LiteApp SDK 缓存清理失败")
+				return
+			}
+			if result.Deferred {
+				a.logger.Info().Msg("微信正在运行，等待微信退出后自动清理 LiteApp SDK 缓存")
+				select {
+				case <-time.After(5 * time.Second):
+					continue
+				case <-a.stop_ch:
+					return
+				}
+			}
+			for _, dir := range result.BackupDirs {
+				a.logger.Info().Str("backup", dir).Msg("已移走 LiteApp SDK 缓存")
+			}
+			return
+		}
+	}()
 	return nil
 }
 
@@ -244,6 +284,10 @@ func (a *App) StopServices() error {
 		return nil
 	}
 
+	if a.stop_ch != nil {
+		close(a.stop_ch)
+		a.stop_ch = nil
+	}
 	err := a.stopServers(a.manager, a.interceptorSrv)
 	detection.DefaultStore.FailRunningDownloads("服务已停止，请重新发起下载")
 	a.running = false

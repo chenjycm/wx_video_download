@@ -10,9 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fatih/color"
 
-	"wx_channel/internal/detection"
 	"wx_channel/internal/interceptor/proxy"
 	"wx_channel/pkg/util"
 )
@@ -58,6 +56,9 @@ func CreateChannelInterceptorPlugins(interceptor *Interceptor, files *ChannelInj
 	plugin1 := &proxy.Plugin{
 		Match: "channels.weixin.qq.com",
 		OnRequest: func(ctx proxy.Context) {
+			if handleChannelsAPIPath(ctx) {
+				return
+			}
 			pathname := ctx.Req().URL.Path
 			if strings.Contains(pathname, "jszip.min") {
 				ctx.Mock(200, map[string]string{
@@ -75,82 +76,6 @@ func CreateChannelInterceptorPlugins(interceptor *Interceptor, files *ChannelInj
 				ctx.Mock(200, map[string]string{
 					"Content-Type": "application/javascript",
 				}, string(files.JSRecorder))
-				return
-			}
-			if pathname == "/__wx_channels_api/profile" {
-				var data ChannelMediaProfile
-				if err := json.NewDecoder(ctx.Req().Body).Decode(&data); err != nil {
-					fmt.Println("[ECHO]handler", err.Error())
-				}
-				if data.URL != "" {
-					specs := make([]detection.MediaSpec, 0, len(data.Spec))
-					for _, spec := range data.Spec {
-						specs = append(specs, detection.MediaSpec{
-							FileFormat: spec.FileFormat,
-							Width:      spec.Width,
-							Height:     spec.Height,
-						})
-					}
-					detection.DefaultStore.Add(detection.Item{
-						ObjectID:    data.Id.String(),
-						NonceID:     data.NonceId,
-						Type:        data.Type,
-						Title:       data.Title,
-						URL:         data.URL,
-						Key:         data.Key.String(),
-						CoverURL:    data.CoverURL,
-						SourceURL:   data.SourceURL,
-						Spec:        specs,
-						Size:        data.Size,
-						Duration:    data.Duration,
-						PublishedAt: data.CreatedAt,
-						Contact: detection.Contact{
-							ID:       data.Contact.Id,
-							Nickname: data.Contact.Nickname,
-							Avatar:   data.Contact.AvatarURL,
-						},
-					})
-					fmt.Printf("\n打开了视频\n%s\n", data.Title)
-				}
-				ctx.Mock(200, map[string]string{
-					"Content-Type": "application/json",
-				}, "{}")
-				return
-			}
-			if pathname == "/__wx_channels_api/tip" {
-				var data FrontendTip
-				if err := json.NewDecoder(ctx.Req().Body).Decode(&data); err != nil {
-					fmt.Println("[ECHO]handler", err.Error())
-				}
-				prefix_text := "[FRONTEND]"
-				prefix := data.Prefix
-				if prefix == nil {
-					prefix = &prefix_text
-				}
-				if data.End == 1 {
-					fmt.Println()
-				} else if data.Replace == 1 {
-					fmt.Printf("\r\033[K%v%s", *prefix, data.Msg)
-				} else if data.IgnorePrefix == 1 {
-					fmt.Printf("%s\n", data.Msg)
-				} else {
-					fmt.Printf("%v%s\n", *prefix, data.Msg)
-				}
-				ctx.Mock(200, map[string]string{
-					"Content-Type": "application/json",
-				}, "{}")
-				return
-			}
-			if pathname == "/__wx_channels_api/error" {
-				var data FrontendErrorTip
-				if err := json.NewDecoder(ctx.Req().Body).Decode(&data); err != nil {
-					fmt.Println("[ECHO]handler", err.Error())
-				}
-				prefix_text := "[FRONTEND ERROR]"
-				color.Red(fmt.Sprintf("%v%s\n", prefix_text, data.Msg))
-				ctx.Mock(200, map[string]string{
-					"Content-Type": "application/json",
-				}, "{}")
 				return
 			}
 		},
@@ -280,7 +205,17 @@ func CreateChannelInterceptorPlugins(interceptor *Interceptor, files *ChannelInj
 	}
 	plugin2 := &proxy.Plugin{
 		Match: "res.wx.qq.com",
+		OnRequest: func(ctx proxy.Context) {
+			// LiteApp 模式下 runtime 通过 /__assets 端点与工具通信。
+			if handle_liteapp_assets(ctx, plugin1, files) {
+				return
+			}
+		},
 		OnResponse: func(ctx proxy.Context) {
+			// LiteApp 模式下把 runtime 追加进 libpag SDK，进入页面上下文。
+			if inject_liteapp_sdk(ctx, files) {
+				return
+			}
 			resp_content_type := strings.ToLower(ctx.GetResponseHeader("Content-Type"))
 			hostname := ctx.Req().URL.Hostname()
 			pathname := ctx.Req().URL.Path
@@ -528,7 +463,18 @@ func CreateChannelInterceptorPlugins(interceptor *Interceptor, files *ChannelInj
 			}
 		},
 	}
-	return []*proxy.Plugin{plugin1, plugin2}
+	// plugin3：LiteApp 模式下页面运行在 liteapp.weixin.qq.com origin，
+	// 相对路径的 /__wx_channels_api/* 上报会落到该域。必须 MITM 并 mock
+	// 这些端点，否则识别结果会发到腾讯真实服务器而丢失。
+	plugin3 := &proxy.Plugin{
+		Match: "liteapp.weixin.qq.com",
+		OnRequest: func(ctx proxy.Context) {
+			if handleChannelsAPIPath(ctx) {
+				return
+			}
+		},
+	}
+	return []*proxy.Plugin{plugin1, plugin2, plugin3}
 }
 
 func CreateSimpleChannelInterceptorPlugin(interceptor *Interceptor, files *ChannelInjectedFiles) *proxy.Plugin {

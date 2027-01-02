@@ -78,6 +78,7 @@ func toEchoTarget(t *TargetConfig) *echo.TargetConfig {
 func (ctx *EchoContext) Req() *ContextReq {
 	c := ctx.impl
 	return &ContextReq{
+		Method: c.Req.Method,
 		URL: &ContextURL{
 			Path:     c.Req.URL.Path,
 			Hostname: func() string { return c.Req.URL.Hostname() },

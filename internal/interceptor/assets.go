@@ -73,6 +73,9 @@ var js_utils []byte
 //go:embed inject/src/downloaderv2.js
 var js_downloader []byte
 
+//go:embed inject/src/liteapp_runtime.js
+var js_liteapp_runtime []byte
+
 //go:embed inject/src/officialaccount.js
 var js_wechat_officialaccount []byte
 
@@ -111,6 +114,7 @@ type ChannelInjectedFiles struct {
 	JSTimelessProviderWeb   []byte
 	JSComponents            []byte
 	JSDownloader            []byte
+	JSLiteappRuntime        []byte
 	JSUtils                 []byte
 	JSError                 []byte
 	JSHomePage              []byte
@@ -144,6 +148,7 @@ var Assets = &ChannelInjectedFiles{
 	JSComponents:            js_components,
 	JSUtils:                 js_utils,
 	JSDownloader:            js_downloader,
+	JSLiteappRuntime:        js_liteapp_runtime,
 	JSHomePage:              js_home_page,
 	JSFeedProfilePage:       js_feed_profile_page,
 	JSLiveProfilePage:       js_live_profile_page,
