@@ -4,6 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"wx_channel/internal/interceptor"
+	"wx_channel/internal/liteapp"
 )
 
 func (c *APIClient) SetupRoutes() {
@@ -98,12 +101,19 @@ func (c *APIClient) handleAppIcon(ctx *gin.Context) {
 
 func (c *APIClient) handleStatus(ctx *gin.Context) {
 	err := c.channels.Validate()
+	// 渲染模式信息不依赖微信连接状态，两个分支都返回，
+	// 供前端轮询显示模式指示器与提示。
+	finder_enabled := liteapp.CheckEngineConfigs().HandleFinderEnabled
+	runtime_status := interceptor.GetLiteAppRuntimeStatus()
 	if err != nil {
 		ctx.JSON(200, gin.H{
 			"code": 1,
 			"msg":  err.Error(),
 			"data": gin.H{
-				"available": false,
+				"available":           false,
+				"liteapp":             finder_enabled,
+				"liteappRuntimeStage": runtime_status.Stage,
+				"liteappRuntimeError": runtime_status.Error,
 			},
 		})
 		return
@@ -112,7 +122,10 @@ func (c *APIClient) handleStatus(ctx *gin.Context) {
 		"code": 0,
 		"msg":  "ok",
 		"data": gin.H{
-			"available": true,
+			"available":           true,
+			"liteapp":             finder_enabled,
+			"liteappRuntimeStage": runtime_status.Stage,
+			"liteappRuntimeError": runtime_status.Error,
 		},
 	})
 }

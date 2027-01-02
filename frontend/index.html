@@ -60,6 +60,8 @@
       border-radius: 999px; white-space: nowrap;
     }
     .status.waiting { color: var(--warning); background: #fff2d6; border-color: #e7d3a2; }
+    .status.mode { color: #6b5b95; background: #efecf8; border-color: #d8d0ee; }
+    .status.mode.liteapp { color: #a25e19; background: #fdeedd; border-color: #f0d4ae; }
     .status-dot { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; animation: pulse 1.8s ease-in-out infinite; }
     .status > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
@@ -237,6 +239,7 @@
       </div>
       <div class="top-actions">
         <div id="serviceStatus" class="status waiting" role="status"><span class="status-dot"></span><span>服务未启动</span></div>
+        <div id="renderMode" class="status mode" role="status" hidden><span class="status-dot"></span><span>视频号渲染：--</span></div>
         <button id="serviceToggle" class="button service-toggle" type="button">启动服务</button>
         <button id="openSettings" class="button ghost icon" type="button" aria-haspopup="dialog" aria-label="打开设置">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1Z"/></svg>
@@ -249,8 +252,8 @@
       <button id="installCert" class="button" type="button">安装证书</button>
     </section>
     <section id="liteappNotice" class="notice" hidden>
-      <span><strong>检测到视频号使用 LiteApp 本地渲染</strong>页面不经过代理，无法识别视频，请修复后重启微信。</span>
-      <button id="fixLiteapp" class="button" type="button">一键修复</button>
+      <span><strong>检测到视频号使用 LiteApp 渲染（新版微信）</strong>工具已支持该模式，首次使用需重启微信一次以完成准备。如需回退更稳定的旧版渲染，点击右侧按钮。</span>
+      <button id="fixLiteapp" class="button" type="button">恢复旧版渲染</button>
     </section>
     <div id="serviceMessage" class="service-message" role="status"></div>
 
@@ -581,6 +584,7 @@
     async function refreshStatus() {
       if (!state.running) {
         renderServiceState();
+        document.getElementById("renderMode").hidden = true;
         return;
       }
       try {
@@ -588,9 +592,43 @@
         const element = document.getElementById("serviceStatus");
         element.classList.toggle("waiting", !data.available);
         setText(element.lastElementChild, data.available ? "微信已连接" : "等待微信连接");
+        renderModeIndicator(data);
+        // 灰度配置可能在服务运行期间变化（微信更新下发、手动修改），
+        // 通知条随轮询刷新，保证提示始终与当前配置一致。
+        if (data.liteapp !== undefined) {
+          document.getElementById("liteappNotice").hidden = !data.liteapp;
+        }
       } catch (_) {
         // 状态接口失败不影响列表展示。
       }
+    }
+
+    // 渲染视频号模式指示器。liteapp 为 true 表示微信配置为 LiteApp
+    // 渲染（新版）；runtimeStage 表示工具注入是否就绪。
+    function renderModeIndicator(data) {
+      const badge = document.getElementById("renderMode");
+      if (data.liteapp === undefined) {
+        badge.hidden = true;
+        return;
+      }
+      badge.hidden = false;
+      badge.classList.toggle("liteapp", Boolean(data.liteapp));
+      let label;
+      if (data.liteapp) {
+        const stage = data.liteappRuntimeStage || "";
+        if (stage === "ready") {
+          label = "视频号渲染：LiteApp（已就绪）";
+        } else if (stage === "failed") {
+          label = "视频号渲染：LiteApp（注入异常）";
+        } else if (stage) {
+          label = `视频号渲染：LiteApp（${stage === "business_event" || stage === "installed" ? "已就绪" : stage}）`;
+        } else {
+          label = "视频号渲染：LiteApp（打开视频后生效）";
+        }
+      } else {
+        label = "视频号渲染：旧版网页";
+      }
+      setText(badge.lastElementChild, label);
     }
 
     function fillSettingsForm() {
@@ -632,16 +670,16 @@
       if (!app) return;
       const button = document.getElementById("fixLiteapp");
       button.disabled = true;
-      button.textContent = "修复中...";
+      button.textContent = "切换中...";
       try {
         const message = await app.FixLiteAppConfig();
         document.getElementById("liteappNotice").hidden = true;
         serviceMessage(message, false);
       } catch (error) {
-        serviceMessage(error.message || "修复失败");
+        serviceMessage(error.message || "切换失败");
       } finally {
         button.disabled = false;
-        button.textContent = "一键修复";
+        button.textContent = "恢复旧版渲染";
       }
     });
 
