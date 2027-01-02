@@ -96,6 +96,9 @@ var WXU = (() => {
    * @returns {FeedProfile | null}
    */
   function format_feed(feed) {
+    if (!feed) {
+      return null;
+    }
     if (feed.liveInfo) {
       return {
         ...feed,
