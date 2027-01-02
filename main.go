@@ -15,7 +15,7 @@ import (
 	"wx_channel/pkg/platform"
 )
 
-var AppVer = "260318"
+var AppVer = "260319"
 var Mode = "debug"
 
 //go:embed all:frontend
